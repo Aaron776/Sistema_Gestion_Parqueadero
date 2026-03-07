@@ -1,0 +1,123 @@
+<?php
+require_once __DIR__ . '/../../conexion/session.php';
+require_once __DIR__ . '/../../helpers/Crypto.php';
+require_once __DIR__ . '/../../modelos/PagosModelo.php';
+require_once __DIR__ . '/../../vendor/autoload.php';
+
+use Dompdf\Dompdf;
+use Dompdf\Options;
+
+// 1. Obtener y desencriptar el ID del parqueo
+if (!isset($_GET['id_parqueo'])) {
+    die("ID de parqueo no proporcionado.");
+}
+
+try {
+    $id_parqueo = Crypto::decrypt($_GET['id_parqueo']);
+} catch (Exception $e) {
+    die("Error al procesar el identificador.");
+}
+
+// 2. Obtener datos detallados para el recibo
+$modelo = new PagosModelo();
+$datos = $modelo->obtenerDetallePagoParaRecibo($id_parqueo);
+
+if (!$datos) {
+    die("No se encontraron registros para este parqueo.");
+}
+
+// 3. Configurar Dompdf
+$options = new Options();
+$options->set('isHtml5ParserEnabled', true);
+$options->set('isRemoteEnabled', true);
+
+$dompdf = new Dompdf($options);
+
+// 4. Construir el HTML del recibo
+$html = '
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <style>
+        body { font-family: "Helvetica", "Arial", sans-serif; font-size: 11px; color: #1e293b; margin: 0; padding: 0; line-height: 1.4; }
+        .receipt-container { width: 100%; max-width: 320px; margin: 0 auto; padding: 15px; }
+        .header { text-align: center; margin-bottom: 20px; border-bottom: 1px dashed #cbd5e1; padding-bottom: 15px; }
+        .header h1 { font-size: 16px; font-weight: 800; margin: 0; color: #020617; text-transform: uppercase; }
+        .header p { margin: 4px 0 0; color: #64748b; font-size: 9px; }
+        
+        .section { margin-bottom: 15px; }
+        .section-title { font-weight: 700; font-size: 10px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px; border-bottom: 1px solid #f1f5f9; padding-bottom: 3px; }
+        
+        .row { display: block; clear: both; padding: 3px 0; }
+        .label { float: left; color: #64748b; width: 45%; }
+        .value { float: right; text-align: right; width: 55%; font-weight: 600; color: #0f172a; }
+        
+        .divider { border-top: 1px dashed #cbd5e1; margin: 15px 0; }
+        
+        .total-box { background: #f8fafc; border-radius: 12px; padding: 20px 15px; text-align: center; border: 1px solid #e2e8f0; margin-top: 5px; }
+        .total-label { font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; margin-bottom: 5px; }
+        .total-amount { font-size: 28px; font-weight: 900; color: #000; letter-spacing: -0.02em; }
+        
+        .footer { text-align: center; margin-top: 25px; color: #94a3b8; font-size: 9px; }
+        .footer strong { color: #475569; }
+        
+        .clearfix::after { content: ""; clear: both; display: table; }
+    </style>
+</head>
+<body>
+    <div class="receipt-container">
+        <div class="header">
+            <h1>SMART PARKING</h1>
+            <p>Comprobante de Pago Electrónico</p>
+            <p>RUC: 1726543291001</p>
+        </div>
+
+        <div class="section">
+            <div class="section-title">Detalles de Operación</div>
+            <div class="row clearfix"><span class="label">Nro. Registro:</span> <span class="value">#' . str_pad($id_parqueo, 6, "0", STR_PAD_LEFT) . '</span></div>
+            <div class="row clearfix"><span class="label">Fecha Emisión:</span> <span class="value">' . date('d/m/Y H:i') . '</span></div>
+            <div class="row clearfix"><span class="label">Operador:</span> <span class="value">' . htmlspecialchars(strtoupper($datos->nombre_operador)) . '</span></div>
+        </div>
+
+        <div class="section">
+            <div class="section-title">Vehículo & Espacio</div>
+            <div class="row clearfix"><span class="label">Placa:</span> <span class="value">' . strtoupper($datos->placa) . '</span></div>
+            <div class="row clearfix"><span class="label">Marca:</span> <span class="value">' . strtoupper($datos->marca) . '</span></div>
+            <div class="row clearfix"><span class="label">Tipo:</span> <span class="value">' . strtoupper($datos->tipo_vehiculo) . '</span></div>
+            <div class="row clearfix"><span class="label">Espacio:</span> <span class="value">' . strtoupper($datos->codigo_espacio) . '</span></div>
+        </div>
+
+        <div class="section">
+            <div class="section-title">Tiempos Registrados</div>
+            <div class="row clearfix"><span class="label">Entrada:</span> <span class="value">' . date('d/m/Y H:i', strtotime($datos->hora_entrada)) . '</span></div>
+            <div class="row clearfix"><span class="label">Salida:</span> <span class="value">' . date('d/m/Y H:i', strtotime($datos->hora_salida)) . '</span></div>
+        </div>
+
+        <div class="section">
+            <div class="section-title">Método de Pago</div>
+            <div class="row clearfix"><span class="label">Forma:</span> <span class="value">' . ($datos->metodo_pago ? strtoupper($datos->metodo_pago) : "PENDIENTE") . '</span></div>
+        </div>
+
+        <div class="total-box">
+            <div class="total-label">Subtotal Pagado</div>
+            <div class="total-amount">$' . number_format($datos->total_parqueo, 2) . '</div>
+        </div>
+
+        <div class="footer">
+            <p><strong>¡GRACIAS POR SU PREFERENCIA!</strong></p>
+            <p>Visite nuestro sitio web para más información.</p>
+            <p>Email: soporte@smartparking.com</p>
+        </div>
+    </div>
+</body>
+</html>
+';
+
+// 5. Cargar HTML y generar PDF
+$dompdf->loadHtml($html);
+$dompdf->setPaper('A5', 'portrait');
+$dompdf->render();
+
+// 6. Enviar al navegador
+$dompdf->stream("Comprobante_Pago_" . $id_parqueo . ".pdf", ["Attachment" => false]);

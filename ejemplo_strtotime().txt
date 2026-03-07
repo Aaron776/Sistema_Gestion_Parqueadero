@@ -1,0 +1,24 @@
+// 1. Definimos dos fechas como texto
+$fecha_entrada = "2026-03-04 10:00:00"; // 10 de la mañana
+$fecha_salida  = "2024-03-04 10:00:30"; // 10 de la mañana con 30 segundos
+// 2. Las convertimos a números (segundos) usando strtotime
+$segundos_entrada = strtotime($fecha_entrada);
+$segundos_salida  = strtotime($fecha_salida);
+// 3. Simplemente restamos el mayor menos el menor
+$diferencia = $segundos_salida - $segundos_entrada;
+// 4. Mostramos el resultado
+echo "Entrada: " . $segundos_entrada . " segundos<br>";
+echo "Salida: " . $segundos_salida . " segundos<br>";
+echo "La diferencia es de: " . $diferencia . " segundos.<br>";
+
+// Para saber los minutos
+$minutos = $diferencia / 60;
+echo "La diferencia es de: " . $minutos . " minutos.<br>";
+
+// Para saber las horas
+$horas = $diferencia / 3600;
+echo "La diferencia es de: " . $horas . " horas.<br>";
+
+// Para saber los dias
+$dias = $diferencia / 86400;
+echo "La diferencia es de: " . $dias . " dias.<br>";
